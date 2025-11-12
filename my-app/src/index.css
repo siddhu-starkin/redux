@@ -11,3 +11,14 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+/* AG Grid overrides to ensure proper rendering */
+.ag-theme-alpine .ag-root-wrapper {
+  height: 100% !important;
+  width: 100% !important;
+}
+.ag-theme-alpine {
+  --ag-background-color: #ffffff;
+  --ag-foreground-color: #000000;
+  --ag-header-background-color: #e0e0e0;
+}

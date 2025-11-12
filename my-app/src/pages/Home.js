@@ -1,17 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useEmployee } from '../context/EmployeeContext';
+import { AgGridReact } from 'ag-grid-react';
+import 'ag-grid-community/styles/ag-grid.css';
+import 'ag-grid-community/styles/ag-theme-alpine.css';
 import {
   Container,
   Box,
   Typography,
   Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Paper,
   Dialog,
   DialogTitle,
@@ -29,18 +26,22 @@ import {
 import {
   Edit as EditIcon,
   Delete as DeleteIcon,
-  Save as SaveIcon,
-  Cancel as CancelIcon,
   Add as AddIcon,
   Logout as LogoutIcon,
   Close as CloseIcon
 } from '@mui/icons-material';
+import { useTheme } from '@mui/material/styles';
 
 function Home() {
   const navigate = useNavigate();
+  const theme = useTheme();
   const { employees, addEmployee, updateEmployee, deleteEmployee } = useEmployee();
   const [currentUser, setCurrentUser] = useState(null);
-  const [editingEmployee, setEditingEmployee] = useState(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [employeeToDelete, setEmployeeToDelete] = useState(null);
+  const [employeeToEdit, setEmployeeToEdit] = useState(null);
   const [editFormData, setEditFormData] = useState({
     name: '',
     position: '',
@@ -48,9 +49,6 @@ function Home() {
     email: '',
     salary: ''
   });
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [employeeToDelete, setEmployeeToDelete] = useState(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [newEmployeeData, setNewEmployeeData] = useState({
     name: '',
@@ -67,12 +65,14 @@ function Home() {
     } else {
       setCurrentUser(user);
     }
+    console.log('Employees:', employees);
   }, [navigate]);
 
-  const handleDeleteClick = (id) => {
+
+  const handleDeleteClick = useCallback((id) => {
     setEmployeeToDelete(id);
     setShowDeleteDialog(true);
-  };
+  }, []);
 
   const handleDeleteConfirm = () => {
     if (employeeToDelete) {
@@ -83,8 +83,8 @@ function Home() {
     }
   };
 
-  const handleEdit = (employee) => {
-    setEditingEmployee(employee.id);
+  const handleEdit = useCallback((employee) => {
+    setEmployeeToEdit(employee);
     setEditFormData({
       name: employee.name,
       position: employee.position,
@@ -92,7 +92,8 @@ function Home() {
       email: employee.email,
       salary: employee.salary
     });
-  };
+    setShowEditDialog(true);
+  }, []);
 
   const handleEditChange = (e) => {
     setEditFormData({
@@ -101,21 +102,20 @@ function Home() {
     });
   };
 
-  const handleSaveEdit = (id) => {
-    updateEmployee({ id, data: editFormData });
-    setEditingEmployee(null);
-    setSnackbar({ open: true, message: 'Employee updated successfully!', severity: 'success' });
-  };
-
-  const handleCancelEdit = () => {
-    setEditingEmployee(null);
-    setEditFormData({
-      name: '',
-      position: '',
-      department: '',
-      email: '',
-      salary: ''
-    });
+  const handleSaveEdit = () => {
+    if (employeeToEdit) {
+      updateEmployee({ id: employeeToEdit.id, data: editFormData });
+      setSnackbar({ open: true, message: 'Employee updated successfully!', severity: 'success' });
+      setShowEditDialog(false);
+      setEmployeeToEdit(null);
+      setEditFormData({
+        name: '',
+        position: '',
+        department: '',
+        email: '',
+        salary: ''
+      });
+    }
   };
 
   const handleOpenAddModal = () => {
@@ -172,6 +172,108 @@ function Home() {
     setSnackbar({ ...snackbar, open: false });
   };
 
+  // AG Grid column definitions
+  const columnDefs = useMemo(() => [
+    { 
+      field: 'id', 
+      headerName: 'ID', 
+      width: 80, 
+      sortable: true, 
+      filter: true,
+      pinned: 'left',
+      lockPosition: true
+    },
+    { 
+      field: 'name', 
+      headerName: 'Name', 
+      width: 200, 
+      sortable: true, 
+      filter: true,
+      editable: true
+    },
+    { 
+      field: 'position', 
+      headerName: 'Position', 
+      width: 180, 
+      sortable: true, 
+      filter: true,
+      editable: true
+    },
+    { 
+      field: 'department', 
+      headerName: 'Department', 
+      width: 150, 
+      sortable: true, 
+      filter: true,
+      editable: true
+    },
+    { 
+      field: 'email', 
+      headerName: 'Email', 
+      width: 220, 
+      sortable: true, 
+      filter: true,
+      editable: true
+    },
+    { 
+      field: 'salary', 
+      headerName: 'Salary', 
+      width: 150, 
+      sortable: true, 
+      filter: true,
+      editable: true
+    },
+    {
+      field: 'actions',
+      headerName: 'Actions',
+      width: 150,
+      sortable: false,
+      filter: false,
+      pinned: 'right',
+      lockPosition: true,
+      cellRenderer: (params) => {
+        return (
+          <Stack direction="row" spacing={1} justifyContent="center" sx={{ py: 1 }}>
+            <IconButton
+              color="primary"
+              size="small"
+              onClick={() => handleEdit(params.data)}
+              title="Edit"
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+            <IconButton
+              color="error"
+              size="small"
+              onClick={() => handleDeleteClick(params.data.id)}
+              title="Delete"
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </Stack>
+        );
+      }
+    }
+  ], [handleEdit, handleDeleteClick]);
+
+  const defaultColDef = useMemo(() => ({
+    resizable: true,
+    sortable: true,
+    filter: true,
+    flex: 1,
+    minWidth: 100
+  }), []);
+
+  const onCellValueChanged = useCallback((params) => {
+    if (params.oldValue !== params.newValue) {
+      updateEmployee({ 
+        id: params.data.id, 
+        data: { [params.colDef.field]: params.newValue } 
+      });
+      setSnackbar({ open: true, message: 'Employee updated successfully!', severity: 'success' });
+    }
+  }, [updateEmployee]);
+
   return (
     <Box sx={{ flexGrow: 1 }}>
       <AppBar position="static">
@@ -214,131 +316,28 @@ function Home() {
           </Stack>
         </Box>
 
-        <TableContainer component={Paper}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell><strong>ID</strong></TableCell>
-                <TableCell><strong>Name</strong></TableCell>
-                <TableCell><strong>Position</strong></TableCell>
-                <TableCell><strong>Department</strong></TableCell>
-                <TableCell><strong>Email</strong></TableCell>
-                <TableCell><strong>Salary</strong></TableCell>
-                <TableCell align="center"><strong>Actions</strong></TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {employees.map((employee) => (
-                <TableRow key={employee.id} hover>
-                  <TableCell>{employee.id}</TableCell>
-                  <TableCell>
-                    {editingEmployee === employee.id ? (
-                      <TextField
-                        size="small"
-                        name="name"
-                        value={editFormData.name}
-                        onChange={handleEditChange}
-                        fullWidth
-                      />
-                    ) : (
-                      employee.name
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingEmployee === employee.id ? (
-                      <TextField
-                        size="small"
-                        name="position"
-                        value={editFormData.position}
-                        onChange={handleEditChange}
-                        fullWidth
-                      />
-                    ) : (
-                      employee.position
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingEmployee === employee.id ? (
-                      <TextField
-                        size="small"
-                        name="department"
-                        value={editFormData.department}
-                        onChange={handleEditChange}
-                        fullWidth
-                      />
-                    ) : (
-                      employee.department
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingEmployee === employee.id ? (
-                      <TextField
-                        size="small"
-                        name="email"
-                        type="email"
-                        value={editFormData.email}
-                        onChange={handleEditChange}
-                        fullWidth
-                      />
-                    ) : (
-                      employee.email
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingEmployee === employee.id ? (
-                      <TextField
-                        size="small"
-                        name="salary"
-                        value={editFormData.salary}
-                        onChange={handleEditChange}
-                        fullWidth
-                      />
-                    ) : (
-                      employee.salary
-                    )}
-                  </TableCell>
-                  <TableCell align="center">
-                    {editingEmployee === employee.id ? (
-                      <Stack direction="row" spacing={1} justifyContent="center">
-                        <IconButton
-                          color="primary"
-                          onClick={() => handleSaveEdit(employee.id)}
-                          size="small"
-                        >
-                          <SaveIcon />
-                        </IconButton>
-                        <IconButton
-                          color="secondary"
-                          onClick={handleCancelEdit}
-                          size="small"
-                        >
-                          <CancelIcon />
-                        </IconButton>
-                      </Stack>
-                    ) : (
-                      <Stack direction="row" spacing={1} justifyContent="center">
-                        <IconButton
-                          color="primary"
-                          onClick={() => handleEdit(employee)}
-                          size="small"
-                        >
-                          <EditIcon />
-                        </IconButton>
-                        <IconButton
-                          color="error"
-                          onClick={() => handleDeleteClick(employee.id)}
-                          size="small"
-                        >
-                          <DeleteIcon />
-                        </IconButton>
-                      </Stack>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <Box sx={{ width: '100%', height: '600px', border: '1px solid #e0e0e0', borderRadius: 1, overflow: 'hidden' }}>
+          <div
+            className="ag-theme-alpine"
+            style={{
+              height: '600px',
+              width: '100%'
+            }}
+          >
+            <AgGridReact
+              rowData={employees || []}
+              columnDefs={columnDefs}
+              defaultColDef={defaultColDef}
+              onCellValueChanged={onCellValueChanged}
+              animateRows={true}
+              rowSelection="single"
+              pagination={true}
+              paginationPageSize={10}
+              suppressCellFocus={false}
+              domLayout="normal"
+            />
+          </div>
+        </Box>
       </Container>
 
       {/* Add Employee Dialog */}
@@ -426,6 +425,90 @@ function Home() {
             <Button type="submit" variant="contained">Add Employee</Button>
           </DialogActions>
         </form>
+      </Dialog>
+
+      {/* Edit Employee Dialog */}
+      <Dialog open={showEditDialog} onClose={() => setShowEditDialog(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          Edit Employee
+          <IconButton
+            aria-label="close"
+            onClick={() => setShowEditDialog(false)}
+            sx={{
+              position: 'absolute',
+              right: 8,
+              top: 8,
+            }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            margin="dense"
+            label="Full Name"
+            name="name"
+            type="text"
+            fullWidth
+            variant="outlined"
+            value={editFormData.name}
+            onChange={handleEditChange}
+            required
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            margin="dense"
+            label="Position"
+            name="position"
+            type="text"
+            fullWidth
+            variant="outlined"
+            value={editFormData.position}
+            onChange={handleEditChange}
+            required
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            margin="dense"
+            label="Department"
+            name="department"
+            type="text"
+            fullWidth
+            variant="outlined"
+            value={editFormData.department}
+            onChange={handleEditChange}
+            required
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            margin="dense"
+            label="Email"
+            name="email"
+            type="email"
+            fullWidth
+            variant="outlined"
+            value={editFormData.email}
+            onChange={handleEditChange}
+            required
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            margin="dense"
+            label="Salary"
+            name="salary"
+            type="text"
+            fullWidth
+            variant="outlined"
+            value={editFormData.salary}
+            onChange={handleEditChange}
+            required
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowEditDialog(false)}>Cancel</Button>
+          <Button onClick={handleSaveEdit} variant="contained">Save Changes</Button>
+        </DialogActions>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}

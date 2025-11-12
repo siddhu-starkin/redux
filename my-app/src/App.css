@@ -4,6 +4,19 @@
   box-sizing: border-box;
 }
 
+/* Restore AG Grid's internal spacing */
+.ag-theme-alpine .ag-root-wrapper,
+.ag-theme-alpine .ag-header,
+.ag-theme-alpine .ag-header-cell,
+.ag-theme-alpine .ag-header-cell-text,
+.ag-theme-alpine .ag-cell,
+.ag-theme-alpine .ag-row,
+.ag-theme-alpine .ag-body-viewport,
+.ag-theme-alpine .ag-center-cols-container,
+.ag-theme-alpine .ag-center-cols-clipper {
+  box-sizing: border-box;
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
     'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
