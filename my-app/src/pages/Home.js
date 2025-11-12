@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
-import { addEmployee, updateEmployee, deleteEmployee } from '../redux/employeeSlice';
+import { useEmployee } from '../context/EmployeeContext';
 import './Home.css';
 
 function Home() {
   const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const { employees, addEmployee, updateEmployee, deleteEmployee } = useEmployee();
   const [currentUser, setCurrentUser] = useState(null);
-
-  // Get employees from Redux store
-  const employees = useSelector((state) => state.employee.employees);
 
   useEffect(() => {
     // Check if user is logged in
@@ -44,7 +40,7 @@ function Home() {
 
   const handleDelete = (id) => {
     if (window.confirm('Are you sure you want to delete this employee?')) {
-      dispatch(deleteEmployee(id));
+      deleteEmployee(id);
       alert('Employee deleted successfully!');
     }
   };
@@ -68,7 +64,7 @@ function Home() {
   };
 
   const handleSaveEdit = (id) => {
-    dispatch(updateEmployee({ id, data: editFormData }));
+    updateEmployee({ id, data: editFormData });
     setEditingEmployee(null);
     alert('Employee updated successfully!');
   };
@@ -113,11 +109,11 @@ function Home() {
     // Generate new ID
     const newId = employees.length > 0 ? Math.max(...employees.map(emp => emp.id)) + 1 : 1;
     
-    // Add employee to Redux store
-    dispatch(addEmployee({
+    // Add employee using Context API
+    addEmployee({
       id: newId,
       ...newEmployeeData
-    }));
+    });
 
     alert('Employee added successfully!');
     handleCloseAddModal();

@@ -1,4 +1,6 @@
-import { createSlice } from '@reduxjs/toolkit';
+import React, { createContext, useContext, useState } from 'react';
+
+const EmployeeContext = createContext();
 
 const initialState = {
   employees: [
@@ -13,24 +15,51 @@ const initialState = {
   ]
 };
 
-const employeeSlice = createSlice({
-  name: 'employee',
-  initialState,
-  reducers: {
-    addEmployee: (state, action) => {
-      state.employees.push(action.payload);
-    },
-    updateEmployee: (state, action) => {
-      const index = state.employees.findIndex(emp => emp.id === action.payload.id);
-      if (index !== -1) {
-        state.employees[index] = { ...state.employees[index], ...action.payload.data };
-      }
-    },
-    deleteEmployee: (state, action) => {
-      state.employees = state.employees.filter(emp => emp.id !== action.payload);
-    }
-  }
-});
+export const EmployeeProvider = ({ children }) => {
+  const [state, setState] = useState(initialState);
 
-export const { addEmployee, updateEmployee, deleteEmployee } = employeeSlice.actions;
-export default employeeSlice.reducer;
+  const addEmployee = (employee) => {
+    setState((prevState) => ({
+      ...prevState,
+      employees: [...prevState.employees, employee]
+    }));
+  };
+
+  const updateEmployee = ({ id, data }) => {
+    setState((prevState) => ({
+      ...prevState,
+      employees: prevState.employees.map((emp) =>
+        emp.id === id ? { ...emp, ...data } : emp
+      )
+    }));
+  };
+
+  const deleteEmployee = (id) => {
+    setState((prevState) => ({
+      ...prevState,
+      employees: prevState.employees.filter((emp) => emp.id !== id)
+    }));
+  };
+
+  const value = {
+    employees: state.employees,
+    addEmployee,
+    updateEmployee,
+    deleteEmployee
+  };
+
+  return (
+    <EmployeeContext.Provider value={value}>
+      {children}
+    </EmployeeContext.Provider>
+  );
+};
+
+export const useEmployee = () => {
+  const context = useContext(EmployeeContext);
+  if (!context) {
+    throw new Error('useEmployee must be used within an EmployeeProvider');
+  }
+  return context;
+};
+
