@@ -1,24 +1,45 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useEmployee } from '../context/EmployeeContext';
-import './Home.css';
+import {
+  Container,
+  Box,
+  Typography,
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  IconButton,
+  Snackbar,
+  Alert,
+  AppBar,
+  Toolbar,
+  Chip,
+  Stack
+} from '@mui/material';
+import {
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  Save as SaveIcon,
+  Cancel as CancelIcon,
+  Add as AddIcon,
+  Logout as LogoutIcon,
+  Close as CloseIcon
+} from '@mui/icons-material';
 
 function Home() {
   const navigate = useNavigate();
   const { employees, addEmployee, updateEmployee, deleteEmployee } = useEmployee();
   const [currentUser, setCurrentUser] = useState(null);
-
-  useEffect(() => {
-    // Check if user is logged in
-    const user = JSON.parse(localStorage.getItem('currentUser'));
-    if (!user) {
-      // Redirect to login if not logged in
-      navigate('/');
-    } else {
-      setCurrentUser(user);
-    }
-  }, [navigate]);
-
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [editFormData, setEditFormData] = useState({
     name: '',
@@ -27,9 +48,10 @@ function Home() {
     email: '',
     salary: ''
   });
-
-  // Add employee modal state
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [employeeToDelete, setEmployeeToDelete] = useState(null);
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [newEmployeeData, setNewEmployeeData] = useState({
     name: '',
     position: '',
@@ -38,10 +60,26 @@ function Home() {
     salary: ''
   });
 
-  const handleDelete = (id) => {
-    if (window.confirm('Are you sure you want to delete this employee?')) {
-      deleteEmployee(id);
-      alert('Employee deleted successfully!');
+  useEffect(() => {
+    const user = JSON.parse(localStorage.getItem('currentUser'));
+    if (!user) {
+      navigate('/');
+    } else {
+      setCurrentUser(user);
+    }
+  }, [navigate]);
+
+  const handleDeleteClick = (id) => {
+    setEmployeeToDelete(id);
+    setShowDeleteDialog(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (employeeToDelete) {
+      deleteEmployee(employeeToDelete);
+      setSnackbar({ open: true, message: 'Employee deleted successfully!', severity: 'success' });
+      setShowDeleteDialog(false);
+      setEmployeeToDelete(null);
     }
   };
 
@@ -66,14 +104,20 @@ function Home() {
   const handleSaveEdit = (id) => {
     updateEmployee({ id, data: editFormData });
     setEditingEmployee(null);
-    alert('Employee updated successfully!');
+    setSnackbar({ open: true, message: 'Employee updated successfully!', severity: 'success' });
   };
 
   const handleCancelEdit = () => {
     setEditingEmployee(null);
+    setEditFormData({
+      name: '',
+      position: '',
+      department: '',
+      email: '',
+      salary: ''
+    });
   };
 
-  // Add employee handlers
   const handleOpenAddModal = () => {
     setShowAddModal(true);
   };
@@ -99,258 +143,317 @@ function Home() {
   const handleAddEmployee = (e) => {
     e.preventDefault();
     
-    // Validation
     if (!newEmployeeData.name || !newEmployeeData.position || !newEmployeeData.department || 
         !newEmployeeData.email || !newEmployeeData.salary) {
-      alert('Please fill in all fields');
+      setSnackbar({ open: true, message: 'Please fill in all fields', severity: 'error' });
       return;
     }
 
-    // Generate new ID
     const newId = employees.length > 0 ? Math.max(...employees.map(emp => emp.id)) + 1 : 1;
     
-    // Add employee using Context API
     addEmployee({
       id: newId,
       ...newEmployeeData
     });
 
-    alert('Employee added successfully!');
+    setSnackbar({ open: true, message: 'Employee added successfully!', severity: 'success' });
     handleCloseAddModal();
   };
 
   const handleLogout = () => {
-    // Clear current user from localStorage
     localStorage.removeItem('currentUser');
-    alert('Logged out successfully!');
-    navigate('/');
+    setSnackbar({ open: true, message: 'Logged out successfully!', severity: 'success' });
+    setTimeout(() => {
+      navigate('/');
+    }, 500);
+  };
+
+  const handleCloseSnackbar = () => {
+    setSnackbar({ ...snackbar, open: false });
   };
 
   return (
-    <div className="home-container">
-      <header className="home-header">
-        <div>
-          <h1>Employee Management System</h1>
-          {currentUser && <p className="welcome-text">Welcome, {currentUser.fullName}!</p>}
-        </div>
-        <button onClick={handleLogout} className="btn-logout">Logout</button>
-      </header>
-      
-      <div className="content">
-        <div className="table-header">
-          <h2>Employee Directory</h2>
-          <div className="header-actions">
-            <p>Total Employees: {employees.length}</p>
-            <button onClick={handleOpenAddModal} className="btn-add-employee">
-              + Add Employee
-            </button>
-          </div>
-        </div>
-        
-        <div className="table-container">
-          <table className="employee-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Position</th>
-                <th>Department</th>
-                <th>Email</th>
-                <th>Salary</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+    <Box sx={{ flexGrow: 1 }}>
+      <AppBar position="static">
+        <Toolbar>
+          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
+            Employee Management System
+          </Typography>
+          {currentUser && (
+            <Chip 
+              label={`Welcome, ${currentUser.fullName}!`} 
+              color="secondary" 
+              sx={{ mr: 2 }}
+            />
+          )}
+          <Button
+            color="inherit"
+            startIcon={<LogoutIcon />}
+            onClick={handleLogout}
+          >
+            Logout
+          </Button>
+        </Toolbar>
+      </AppBar>
+
+      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+          <Typography variant="h4" component="h1">
+            Employee Directory
+          </Typography>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <Chip label={`Total Employees: ${employees.length}`} color="primary" variant="outlined" />
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={handleOpenAddModal}
+              size="large"
+            >
+              Add Employee
+            </Button>
+          </Stack>
+        </Box>
+
+        <TableContainer component={Paper}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell><strong>ID</strong></TableCell>
+                <TableCell><strong>Name</strong></TableCell>
+                <TableCell><strong>Position</strong></TableCell>
+                <TableCell><strong>Department</strong></TableCell>
+                <TableCell><strong>Email</strong></TableCell>
+                <TableCell><strong>Salary</strong></TableCell>
+                <TableCell align="center"><strong>Actions</strong></TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {employees.map((employee) => (
-                <tr key={employee.id}>
-                  <td>{employee.id}</td>
-                  <td>
+                <TableRow key={employee.id} hover>
+                  <TableCell>{employee.id}</TableCell>
+                  <TableCell>
                     {editingEmployee === employee.id ? (
-                      <input
-                        type="text"
+                      <TextField
+                        size="small"
                         name="name"
                         value={editFormData.name}
                         onChange={handleEditChange}
-                        className="edit-input"
+                        fullWidth
                       />
                     ) : (
                       employee.name
                     )}
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     {editingEmployee === employee.id ? (
-                      <input
-                        type="text"
+                      <TextField
+                        size="small"
                         name="position"
                         value={editFormData.position}
                         onChange={handleEditChange}
-                        className="edit-input"
+                        fullWidth
                       />
                     ) : (
                       employee.position
                     )}
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     {editingEmployee === employee.id ? (
-                      <input
-                        type="text"
+                      <TextField
+                        size="small"
                         name="department"
                         value={editFormData.department}
                         onChange={handleEditChange}
-                        className="edit-input"
+                        fullWidth
                       />
                     ) : (
                       employee.department
                     )}
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     {editingEmployee === employee.id ? (
-                      <input
-                        type="email"
+                      <TextField
+                        size="small"
                         name="email"
+                        type="email"
                         value={editFormData.email}
                         onChange={handleEditChange}
-                        className="edit-input"
+                        fullWidth
                       />
                     ) : (
                       employee.email
                     )}
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     {editingEmployee === employee.id ? (
-                      <input
-                        type="text"
+                      <TextField
+                        size="small"
                         name="salary"
                         value={editFormData.salary}
                         onChange={handleEditChange}
-                        className="edit-input"
+                        fullWidth
                       />
                     ) : (
                       employee.salary
                     )}
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell align="center">
                     {editingEmployee === employee.id ? (
-                      <div className="action-buttons">
-                        <button
+                      <Stack direction="row" spacing={1} justifyContent="center">
+                        <IconButton
+                          color="primary"
                           onClick={() => handleSaveEdit(employee.id)}
-                          className="btn-save"
+                          size="small"
                         >
-                          Save
-                        </button>
-                        <button
+                          <SaveIcon />
+                        </IconButton>
+                        <IconButton
+                          color="secondary"
                           onClick={handleCancelEdit}
-                          className="btn-cancel"
+                          size="small"
                         >
-                          Cancel
-                        </button>
-                      </div>
+                          <CancelIcon />
+                        </IconButton>
+                      </Stack>
                     ) : (
-                      <div className="action-buttons">
-                        <button
+                      <Stack direction="row" spacing={1} justifyContent="center">
+                        <IconButton
+                          color="primary"
                           onClick={() => handleEdit(employee)}
-                          className="btn-edit"
+                          size="small"
                         >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDelete(employee.id)}
-                          className="btn-delete"
+                          <EditIcon />
+                        </IconButton>
+                        <IconButton
+                          color="error"
+                          onClick={() => handleDeleteClick(employee.id)}
+                          size="small"
                         >
-                          Delete
-                        </button>
-                      </div>
+                          <DeleteIcon />
+                        </IconButton>
+                      </Stack>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Container>
 
-      {/* Add Employee Modal */}
-      {showAddModal && (
-        <div className="modal-overlay" onClick={handleCloseAddModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Add New Employee</h2>
-              <button className="modal-close" onClick={handleCloseAddModal}>&times;</button>
-            </div>
-            <form onSubmit={handleAddEmployee} className="modal-form">
-              <div className="modal-form-group">
-                <label htmlFor="name">Full Name *</label>
-                <input
-                  type="text"
-                  id="name"
-                  name="name"
-                  value={newEmployeeData.name}
-                  onChange={handleNewEmployeeChange}
-                  placeholder="Enter full name"
-                  required
-                />
-              </div>
-              <div className="modal-form-group">
-                <label htmlFor="position">Position *</label>
-                <input
-                  type="text"
-                  id="position"
-                  name="position"
-                  value={newEmployeeData.position}
-                  onChange={handleNewEmployeeChange}
-                  placeholder="Enter position"
-                  required
-                />
-              </div>
-              <div className="modal-form-group">
-                <label htmlFor="department">Department *</label>
-                <input
-                  type="text"
-                  id="department"
-                  name="department"
-                  value={newEmployeeData.department}
-                  onChange={handleNewEmployeeChange}
-                  placeholder="Enter department"
-                  required
-                />
-              </div>
-              <div className="modal-form-group">
-                <label htmlFor="email">Email *</label>
-                <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  value={newEmployeeData.email}
-                  onChange={handleNewEmployeeChange}
-                  placeholder="Enter email address"
-                  required
-                />
-              </div>
-              <div className="modal-form-group">
-                <label htmlFor="salary">Salary *</label>
-                <input
-                  type="text"
-                  id="salary"
-                  name="salary"
-                  value={newEmployeeData.salary}
-                  onChange={handleNewEmployeeChange}
-                  placeholder="e.g., $75,000"
-                  required
-                />
-              </div>
-              <div className="modal-actions">
-                <button type="button" onClick={handleCloseAddModal} className="btn-modal-cancel">
-                  Cancel
-                </button>
-                <button type="submit" className="btn-modal-submit">
-                  Add Employee
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+      {/* Add Employee Dialog */}
+      <Dialog open={showAddModal} onClose={handleCloseAddModal} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          Add New Employee
+          <IconButton
+            aria-label="close"
+            onClick={handleCloseAddModal}
+            sx={{
+              position: 'absolute',
+              right: 8,
+              top: 8,
+            }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+        <form onSubmit={handleAddEmployee}>
+          <DialogContent>
+            <TextField
+              autoFocus
+              margin="dense"
+              label="Full Name"
+              name="name"
+              type="text"
+              fullWidth
+              variant="outlined"
+              value={newEmployeeData.name}
+              onChange={handleNewEmployeeChange}
+              required
+              sx={{ mb: 2 }}
+            />
+            <TextField
+              margin="dense"
+              label="Position"
+              name="position"
+              type="text"
+              fullWidth
+              variant="outlined"
+              value={newEmployeeData.position}
+              onChange={handleNewEmployeeChange}
+              required
+              sx={{ mb: 2 }}
+            />
+            <TextField
+              margin="dense"
+              label="Department"
+              name="department"
+              type="text"
+              fullWidth
+              variant="outlined"
+              value={newEmployeeData.department}
+              onChange={handleNewEmployeeChange}
+              required
+              sx={{ mb: 2 }}
+            />
+            <TextField
+              margin="dense"
+              label="Email"
+              name="email"
+              type="email"
+              fullWidth
+              variant="outlined"
+              value={newEmployeeData.email}
+              onChange={handleNewEmployeeChange}
+              required
+              sx={{ mb: 2 }}
+            />
+            <TextField
+              margin="dense"
+              label="Salary"
+              name="salary"
+              type="text"
+              fullWidth
+              variant="outlined"
+              value={newEmployeeData.salary}
+              onChange={handleNewEmployeeChange}
+              placeholder="e.g., $75,000"
+              required
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={handleCloseAddModal}>Cancel</Button>
+            <Button type="submit" variant="contained">Add Employee</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onClose={() => setShowDeleteDialog(false)}>
+        <DialogTitle>Delete Employee</DialogTitle>
+        <DialogContent>
+          <Typography>Are you sure you want to delete this employee? This action cannot be undone.</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowDeleteDialog(false)}>Cancel</Button>
+          <Button onClick={handleDeleteConfirm} color="error" variant="contained">
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={3000}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }
 
