@@ -10,7 +10,12 @@ import {
   Button,
   AppBar,
   Toolbar,
-  Chip
+  Chip,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField
 } from '@mui/material';
 import { Logout as LogoutIcon } from '@mui/icons-material';
 
@@ -18,6 +23,13 @@ function Home() {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(null);
   const [rowData, setRowData] = useState([]); 
+  const [openDialog, setOpenDialog] = useState(false); // State for dialog
+  const [newEmployee, setNewEmployee] = useState({
+    employeeName: '',
+    contactNumber: '',
+    age: '',
+    job: ''
+  });
   const gridRef = useRef();
 
   useEffect(() => {
@@ -30,14 +42,18 @@ function Home() {
   }, [navigate]);
 
   useEffect(() => {
-    fetch('https://www.ag-grid.com/example-assets/space-mission-data.json')
+    fetch('http://localhost:8080/employees')
       .then(result => {
         if (!result.ok) {
           throw new Error(`HTTP error! status: ${result.status}`);
         }
+        console.log(result);
         return result.json();
       })
-      .then(data =>setRowData(data))
+      .then(data => {
+        console.log("Fetched employees:", data);
+        setRowData(data);
+      });
   }, []);
 
   const handleLogout = () => {
@@ -46,19 +62,69 @@ function Home() {
   };
 
   const onExportClick = () => {
-  gridRef.current.api.exportDataAsCsv({
-    fileName: 'space-missions.csv',
-  });
-};
+    gridRef.current.api.exportDataAsCsv({
+      fileName: 'space-missions.csv',
+    });
+  };
+
+  const handleDialogOpen = () => {
+    setOpenDialog(true);
+  };
+
+  const handleDialogClose = () => {
+    setOpenDialog(false);
+    setNewEmployee({
+      employeeName: '',
+      contactNumber: '',
+      age: '',
+      job: ''
+    });
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setNewEmployee((prev) => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleAddEmployee = async () => {
+    try {
+      const response = await fetch('http://localhost:8080/employees', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          id: rowData.length+1,
+          employeeName: newEmployee.employeeName,
+          contactNumber: newEmployee.contactNumber,
+          age: parseInt(newEmployee.age, 10),
+          job: newEmployee.job
+        })
+      });
+
+      if (response.ok) {
+        // Optionally, fetch the updated list from the backend:
+        const updated = await fetch('http://localhost:8080/employees');
+        const data = await updated.json();
+        setRowData(data);
+        handleDialogClose();
+      } else {
+        alert('Failed to add employee');
+      }
+    } catch (error) {
+      alert('Error adding employee');
+    }
+  };
 
   const columnDefs = useMemo(() => [
-    { field: "mission", sortable: true, filter: true },
-    { field: "company", sortable: true, filter: true },
-    { field: "location", sortable: true, filter: true },
-    { field: "date", sortable: true, filter: true },
-    { field: "price", sortable: true, filter: true, valueFormatter: p => p.value ? '' + p.value.toLocaleString() : '' },
-    { field: "successful", sortable: true, filter: true },
-    { field: "rocket", sortable: true, filter: true }
+    { field: "id", sortable: true, filter: true },
+    { field: "employeeName", sortable: true, filter: true },
+    { field: "contactNumber", sortable: true, filter: true },
+    { field: "age", sortable: true, filter: true },
+    { field: "job", sortable: true, filter: true }
   ], []);
 
   const defaultColDef = useMemo(() => ({
@@ -96,9 +162,14 @@ function Home() {
           <Typography variant="h4" component="h1">
             Mission Details
           </Typography>
-          <Button variant="contained" onClick={onExportClick}>
-            Export to Excel
-          </Button>
+          <Box>
+            <Button variant="contained" onClick={handleDialogOpen} sx={{ mr: 2 }}>
+              Add Employee
+            </Button>
+            <Button variant="contained" onClick={onExportClick}>
+              Export to Excel
+            </Button>
+          </Box>
         </Box>
 
         <Box sx={{ width: '100%', height: '70vh', border: '1px solid #e0e0e0', borderRadius: 1, overflow: 'hidden' }}>
@@ -124,6 +195,51 @@ function Home() {
           </div>
         </Box>
       </Container>
+
+      {/* Add Employee Dialog */}
+      <Dialog open={openDialog} onClose={handleDialogClose}>
+        <DialogTitle>Add Employee</DialogTitle>
+        <DialogContent>
+          <TextField
+            margin="dense"
+            label="Employee Name"
+            name="employeeName"
+            fullWidth
+            value={newEmployee.employeeName}
+            onChange={handleInputChange}
+          />
+          <TextField
+            margin="dense"
+            label="Contact Number"
+            name="contactNumber"
+            fullWidth
+            value={newEmployee.contactNumber}
+            onChange={handleInputChange}
+          />
+          <TextField
+            margin="dense"
+            label="Age"
+            name="age"
+            fullWidth
+            value={newEmployee.age}
+            onChange={handleInputChange}
+          />
+          <TextField
+            margin="dense"
+            label="Job"
+            name="job"
+            fullWidth
+            value={newEmployee.job}
+            onChange={handleInputChange}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleDialogClose}>Cancel</Button>
+          <Button onClick={handleAddEmployee} variant="contained" color="primary">
+            Add
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
